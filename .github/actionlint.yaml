@@ -1,5 +1,6 @@
 self-hosted-runner:
-  # GitHub-hosted labels newer than actionlint's built-in list.
   labels:
-    - ubuntu-26.04
+    # Okira-labs organization runners (ARC scale set in okira-infra).
+    - okira-labs
+    # GitHub-hosted label newer than actionlint's built-in list.
     - xcode-27
