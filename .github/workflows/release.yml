@@ -77,6 +77,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # Before Resolve version, which asks the API for the tag on a push to main.
+      - name: Install gh
+        run: |
+          if ! command -v gh >/dev/null; then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gh
+          fi
+
       - name: Resolve version
         id: version
         env:
@@ -121,14 +129,6 @@ jobs:
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
           echo "Version: $version (prerelease: $prerelease, build: $build, publish: $publish)"
-
-      - name: Install gh
-        if: steps.version.outputs.publish == 'true'
-        run: |
-          if ! command -v gh >/dev/null; then
-            sudo apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gh
-          fi
 
       # Fails before any macOS time is spent on a release that cannot publish.
       - name: Reject duplicate release
