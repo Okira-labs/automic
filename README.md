@@ -2,6 +2,8 @@
 
 A macOS menu bar app that keeps your microphone and speakers on the device you prefer. Rank your outputs and inputs once; whenever a device connects or disconnects, Automic makes the highest-ranked connected one the system default. Plug in the work headset and it wins, unplug it and the next device in the list takes over, at home or at the office, with no profiles to switch.
 
+It can also keep AirPods in 48 kHz stereo while an app uses their microphone, instead of the call audio macOS normally drops them to.
+
 Nothing leaves your Mac, and Automic needs no permissions: it changes the default devices and never opens an audio stream.
 
 <p align="center"><img src="docs/panel.png" width="340" alt="Automic's menu bar panel: the Automatic switching switch, output and input volume sliders, and the ranked Speakers and Headphones and Microphones lists"></p>
@@ -15,6 +17,7 @@ Nothing leaves your Mac, and Automic needs no permissions: it changes the defaul
 - **Never Use Automatically** for devices that should only ever be picked by hand: monitor speakers, the iPhone microphone, virtual devices from meeting apps. **Forget Device** removes a disconnected one.
 - **Picks by hand are respected:** choose a device in Automic's panel, Control Center or Sound settings and Automic keeps it until the next device connects or disconnects, then the ranking applies again. A hand next to the device in use marks a pick by hand being kept.
 - **macOS's own switching is overruled:** macOS moves the default to a newly connected device (AirPods taking over the microphone, typically). A default change within 3 seconds of a device change counts as that, not as a pick by hand, and the ranking is applied again on a fresh device list.
+- **High-quality microphone** (off by default; in the panel while Bluetooth headphones are the output, and in Settings > General): normally, the moment an app opens the microphone of AirPods or other Bluetooth headphones, macOS switches them from A2DP to the hands-free profile and playback drops to 16 kHz mono or 24 kHz call audio. AirPods Pro 2 and later and AirPods 4 can carry 48 kHz stereo in hands-free (Stereo HFP), but macOS uses it only when the switch happens while nothing plays. Automic asks for it ahead of time, while the output is idle, so a call, dictation or voice chat no longer degrades the sound. While it is on, a stem press mutes the microphone instead of pausing playback (the AirPods firmware does that in hands-free), bass is a little lighter and Spatial Audio is off. Automic switches only while nothing plays (if playback is running it waits for a pause), restores your volume over the level bluetoothd brings hands-free up at, and goes back to A2DP when you turn it off, the output changes, the Mac sleeps, nobody touches the Mac for 10 minutes while nothing plays, or Automic quits. A connected Bluetooth keyboard, mouse or game controller makes macOS refuse Stereo HFP; the panel says so. It relies on undocumented properties of Apple's Bluetooth audio driver, adapted from [Airband](https://github.com/kaedendev/airband) (MIT, see [ThirdPartyNotices.md](ThirdPartyNotices.md)), and a macOS update can break it.
 - **Pause everything** with the **Automatic switching** switch; the menu bar icon dims while it is off.
 - **Launch at login** in Settings > General.
 - **Updates** in place with [Sparkle](https://sparkle-project.org).
@@ -66,13 +69,13 @@ d=$(mktemp -d) && .build/artifacts/sparkle/Sparkle/bin/generate_keys --account a
 
 ## Settings and files
 
-Preferences live in the `io.github.mrcat71.automic` defaults domain: `autoSwitch`, and the rankings as JSON in `ranking.output` and `ranking.input`. `defaults delete io.github.mrcat71.automic` while Automic is not running starts over.
+Preferences live in the `io.github.mrcat71.automic` defaults domain: `autoSwitch`, `highQualityMic`, and the rankings as JSON in `ranking.output` and `ranking.input`. `defaults delete io.github.mrcat71.automic` while Automic is not running starts over.
 
 ## Architecture
 
 | Target | Path | Role |
 | --- | --- | --- |
-| `AutomicKit` | `Sources/AutomicKit` | Pure logic with no AppKit or CoreAudio: `AudioDevice`, `PriorityList` (ranking, merge of new devices, reorder, forget, choose) and `SwitchPolicy` (when to switch, picks by hand, macOS's follow-up switches, the echo of Automic's own switch). Fully unit-tested. |
+| `AutomicKit` | `Sources/AutomicKit` | Pure logic with no AppKit or CoreAudio: `AudioDevice`, `PriorityList` (ranking, merge of new devices, reorder, forget, choose), `SwitchPolicy` (when to switch, picks by hand, macOS's follow-up switches, the echo of Automic's own switch) and `HighQualityMicPolicy` (when to ask a headset for Stereo HFP or release it, and the state the UI shows). Fully unit-tested. |
 | `Automic` | `Sources/Automic` | The app: AppKit lifecycle with SwiftUI settings and `defaultIsolation(MainActor)`; Sparkle (the only package dependency) for updates. |
 | `automic-icon` | `Sources/automic-icon` | Draws the app icon PNG set; `make` turns it into `AppIcon.icns`. |
 | `AutomicKitTests` | `Tests/AutomicKitTests` | Table-driven Swift Testing suites. |
@@ -81,6 +84,7 @@ Inside the app:
 
 - `Audio/AudioSystem.swift`: the CoreAudio HAL. Lists visible devices that have streams in a direction and can be its default, reads UID, name and transport, gets and sets the default input and output, and registers property listeners on the main queue. Every failed call is logged with its `OSStatus`.
 - `Audio/DeviceSwitcher.swift`: the coordinator. Debounces device list changes by 400 ms (Bluetooth devices arrive in bursts, input often after output), merges devices into the rankings, and applies `SwitchPolicy` per scope.
+- `Audio/HighQuality/`: High-quality microphone. `BluetoothHAL` reads and writes the Bluetooth audio driver's undocumented properties through the ordinary CoreAudio calls: `'shsp'` (Stereo HFP supported), `'shal'` (allowed, 0 while a Bluetooth HID device is connected), `'avcp'` (current profile, `'tacl'` A2DP or `'tsco'` hands-free) and `'btfo'` (the requested format: 1 Stereo HFP, 0 A2DP). AirPods appear as two devices, `<address>:output` and `<address>:input`. `StereoHFPEngine` runs every switch on one serial queue with the waits the driver needs (no output IO at the switch, or it settles in 24 kHz; input IO stopped before going back, or the driver ignores it). `StereoHFPVolumeController` remembers the A2DP volume and writes it back over the level bluetoothd brings hands-free up at, fades around switches that happen during playback, and re-centers left and right. `HighQualityMic` follows the default output, playback, sleep and user idle time, and asks `HighQualityMicPolicy` what to do; it releases synchronously in `applicationWillTerminate`.
 - `App/`: lifecycle, the status item and its drawn template icon (`MenuBarIcon`), the main menu shown while Settings is open, `DockPresence`, `Updater`.
 - `Panel/`: `PanelView` (SwiftUI) in a borderless `StatusPanel` under the icon, which closes on a click elsewhere, Escape or a second click on the icon.
 - `Settings/`: the Output, Input and General panes, `AppSettings`, the login item.
@@ -108,7 +112,7 @@ build/Automic.app/Contents/MacOS/Automic --settings-snapshot /tmp/automic-settin
 
 `--settings-snapshot DIR` renders the menu bar panel and the Output, Input and General settings panes with sample devices in light and dark appearances, plus the menu bar icon at 4x, writes nine PNGs and quits. It starts neither CoreAudio observation nor Sparkle, changes no default device and saves nothing.
 
-Logs: `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.mrcat71.automic"'`. Use the full path in zsh, where `log` is a shell builtin. Every switch logs `Switched output to <UID>` or `Switched input to <UID>`, a pick by hand `kept until the next device change`, and a follow-up by macOS `checking the ranking again`.
+Logs: `/usr/bin/log show --last 10m --predicate 'subsystem == "io.github.mrcat71.automic"'`. Use the full path in zsh, where `log` is a shell builtin. Every switch logs `Switched output to <UID>` or `Switched input to <UID>`, a pick by hand `kept until the next device change`, and a follow-up by macOS `checking the ranking again`. High-quality microphone logs `Switching <name> to 48 kHz Stereo HFP`, `Set Bluetooth format <0|1> on device <id>` and `Releasing Stereo HFP: <reason>`.
 
 ## Manual test checklist
 
@@ -123,6 +127,8 @@ These need real devices.
 7. Turn off **Automatic switching**: the icon dims and connecting devices changes nothing.
 8. Drag a device onto another row in the panel, with and without **Show disconnected and never-used devices**: it takes that row's place and the hidden devices keep theirs.
 9. Move a volume slider, then press the volume keys: the default device's volume follows the slider, and the slider follows the keys.
+10. With AirPods Pro 2 or later as the output and nothing playing, turn on **High-quality microphone**: within a second the panel says `48 kHz stereo, mic ready` and the volume is where it was, not louder. Play music, then start a voice memo or a call from the AirPods microphone: the music stays stereo and full range. Turn it off: the AirPods return to A2DP at the same volume.
+11. With High-quality microphone on, start playback before connecting the AirPods: the panel says `Switches at the next pause in playback` until playback pauses. Connect a Bluetooth keyboard or mouse: it says `Blocked by a Bluetooth keyboard or mouse` and the AirPods return to A2DP. Quit Automic while it is active: the AirPods return to A2DP.
 
 ## License
 

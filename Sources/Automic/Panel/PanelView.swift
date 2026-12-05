@@ -21,6 +21,10 @@ struct PanelView: View {
             }
             .padding(.horizontal, 14)
             .padding(.bottom, 10)
+            if HighQualityMicRow.isShown(HighQualityMic.shared.state) {
+                PanelDivider()
+                HighQualityMicRow()
+            }
             PanelDivider()
             DeviceSection(scope: .output, title: "Speakers and Headphones", showAll: showAll)
             PanelDivider()
@@ -143,6 +147,46 @@ private struct VolumeRow: View {
             }
         }
         .help(device?.name ?? "")
+    }
+}
+
+/// High-quality microphone for the headset in use: shown while a Bluetooth headset that can do
+/// Stereo HFP is the output.
+private struct HighQualityMicRow: View {
+    private let microphone = HighQualityMic.shared
+    private let settings = AppSettings.shared
+
+    static func isShown(_ state: HighQualityMicState) -> Bool {
+        state != .noHeadset && state != .unsupported
+    }
+
+    var body: some View {
+        let state = microphone.state
+        HStack(spacing: 10) {
+            DeviceBadge(symbol: "waveform.badge.mic", isActive: state.isActive)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("High-quality microphone")
+                    .font(.system(size: 13))
+                Text(state.summary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Toggle("High-quality microphone", isOn: Binding(
+                get: { settings.highQualityMic },
+                set: { microphone.setEnabled($0) }
+            ))
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .controlSize(.small)
+            .disabled(state == .blockedByBluetoothInput)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .help("Keeps the headphones in 48 kHz stereo while an app uses their microphone. While on, a stem press mutes the microphone instead of pausing playback.")
+        .accessibilityElement(children: .combine)
     }
 }
 

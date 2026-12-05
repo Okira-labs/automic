@@ -16,9 +16,16 @@ final class AppSettings {
         didSet { if persists { defaults.set(autoSwitch, forKey: Keys.autoSwitch) } }
     }
 
+    /// Keep the Bluetooth headset that is the default output in 48 kHz Stereo HFP, so its
+    /// microphone works without dropping playback to call audio.
+    var highQualityMic: Bool {
+        didSet { if persists { defaults.set(highQualityMic, forKey: Keys.highQualityMic) } }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         autoSwitch = defaults.object(forKey: Keys.autoSwitch) as? Bool ?? true
+        highQualityMic = defaults.bool(forKey: Keys.highQualityMic)
     }
 
     func ranking(for scope: AudioScope) -> PriorityList {
@@ -42,6 +49,7 @@ final class AppSettings {
 
     private enum Keys {
         static let autoSwitch = "autoSwitch"
+        static let highQualityMic = "highQualityMic"
         static func ranking(_ scope: AudioScope) -> String { "ranking.\(scope.rawValue)" }
     }
 }

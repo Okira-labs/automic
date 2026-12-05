@@ -73,6 +73,7 @@ app: build $(ICNS)
 	plutil -replace CFBundleShortVersionString -string "$(VERSION)" "$(APP)/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$(BUILD_NUMBER)" "$(APP)/Contents/Info.plist"
 	cp $(ICNS) "$(APP)/Contents/Resources/AppIcon.icns"
+	cp ThirdPartyNotices.md "$(APP)/Contents/Resources/ThirdPartyNotices.md"
 	# Inside out: Sparkle's helpers, the framework, then the app.
 	$(SIGN) "$(FRAMEWORK)/Versions/B/Autoupdate"
 	$(SIGN) "$(FRAMEWORK)/Versions/B/Updater.app"

@@ -8,10 +8,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let arguments = CommandLine.arguments
         if let index = arguments.firstIndex(of: "--settings-snapshot"), arguments.indices.contains(index + 1) {
             DeviceSwitcher.shared.loadSample()
+            HighQualityMic.shared.loadSample()
             SettingsSnapshotRunner.run(outputDirectory: URL(fileURLWithPath: arguments[index + 1], isDirectory: true))
             return
         }
         DeviceSwitcher.shared.start()
+        HighQualityMic.shared.start()
         statusItem = StatusItemController()
         Updater.shared.start()
         Log.app.notice("Automic started")
@@ -21,6 +23,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { SettingsWindowController.shared.show() }
         return true
+    }
+
+    /// Headphones left in Stereo HFP would keep the stem press as call mute after Automic quits.
+    func applicationWillTerminate(_ notification: Notification) {
+        HighQualityMic.shared.shutdown()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

@@ -4,6 +4,7 @@ struct GeneralSettingsPane: View {
     private let switcher = DeviceSwitcher.shared
     private let settings = AppSettings.shared
     private let updater = Updater.shared
+    private let microphone = HighQualityMic.shared
     @State private var launchAtLogin = LoginItem.isEnabled
 
     var body: some View {
@@ -17,6 +18,21 @@ struct GeneralSettingsPane: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            SettingsGroup("Bluetooth headphones") {
+                Toggle("High-quality microphone", isOn: Binding(
+                    get: { settings.highQualityMic },
+                    set: { microphone.setEnabled($0) }
+                ))
+                Text("Keeps AirPods Pro 2 and later and AirPods 4 in 48 kHz stereo while an app uses their microphone, instead of call audio. While on, a stem press mutes the microphone instead of pausing playback, bass is a little lighter and Spatial Audio is off. Automic switches only while nothing plays, and lets go while the Mac sleeps or sits idle for 10 minutes.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if microphone.state != .noHeadset {
+                    Label(microphone.headset.map { "\($0.name): \(microphone.state.summary)" } ?? microphone.state.summary, systemImage: microphone.state.isActive ? "checkmark.circle.fill" : "waveform.badge.mic")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
             }
             SettingsGroup("Startup") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
@@ -46,12 +62,12 @@ struct GeneralSettingsPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Spacer(minLength: 0)
         }
         .font(.system(size: 13))
         .toggleStyle(.checkbox)
         .padding(20)
-        .frame(width: 520, height: 460, alignment: .top)
+        .frame(width: 520, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 }
