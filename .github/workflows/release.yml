@@ -344,7 +344,8 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          # --verify-tag: never let gh create the tag from the default branch.
+          # --verify-tag: never let gh create the tag. The organization's Tag
+          # ruleset refuses tags from the workflow token anyway (HTTP 403).
           flags=(--title "$TAG" --notes-file dist/*.md --verify-tag)
           if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*.zip dist/*.dmg dist/SHA256SUMS dist/appcast.xml
