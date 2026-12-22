@@ -150,7 +150,7 @@ final class DeviceSwitcher {
                 settings.save(ranking, for: scope)
             }
             if deviceChange {
-                policies[scope]?.devicesChanged(at: now)
+                policies[scope]?.devicesChanged(connected: Set(list.map(\.uid)), at: now)
             }
             apply(scope)
         }
@@ -162,7 +162,7 @@ final class DeviceSwitcher {
         if reapply {
             // The device list may be stale: a device that is disconnecting often makes macOS
             // move the default before the list change arrives. Decide on a fresh list.
-            Log.audio.notice("macOS moved the \(scope.rawValue, privacy: .public) default right after a device change; checking the ranking again")
+            Log.audio.notice("macOS moved the \(scope.rawValue, privacy: .public) default to \(self.current[scope] ?? "none", privacy: .public) after a device change; checking the ranking again")
             scheduleRefresh(deviceChange: false)
         } else if isOverridden(scope) {
             Log.audio.notice("\(scope.rawValue.capitalized, privacy: .public) changed by hand to \(self.current[scope] ?? "none", privacy: .public); kept until the next device change")

@@ -8,24 +8,42 @@ import Foundation
 /// - Except shortly after a device list change: macOS itself moves the default to a newly
 ///   connected device, often a second or two after it appears. Such a change is answered by
 ///   applying the ranking again, not kept as a choice by hand.
+/// - Bluetooth headsets are slower: macOS can move the default input to AirPods several seconds
+///   after they appear, once their microphone is ready. A change to a device that connected
+///   within `arrivalInterval` is answered the same way.
 public struct SwitchPolicy: Equatable, Sendable {
-    /// How long after a device list change a default change counts as macOS's own follow-up.
+    /// How long after a device list change any default change counts as macOS's own follow-up.
     public var settleInterval: TimeInterval
+    /// How long after a device connects a default change to that device counts as macOS's own.
+    public var arrivalInterval: TimeInterval
 
     /// A default chosen by hand is being kept.
     public private(set) var isOverridden = false
     private var lastDeviceChange: Date?
     /// The device Automic asked for and whose default change notification has not arrived yet.
     private var pendingChange: String?
+    /// The devices connected at the last device list change; nil before the first one.
+    private var connected: Set<String>?
+    /// When each device that is still connected appeared, kept for `arrivalInterval`.
+    private var arrivals: [String: Date] = [:]
 
-    public init(settleInterval: TimeInterval = 3) {
+    public init(settleInterval: TimeInterval = 3, arrivalInterval: TimeInterval = 15) {
         self.settleInterval = settleInterval
+        self.arrivalInterval = arrivalInterval
     }
 
-    /// The set of connected devices changed.
-    public mutating func devicesChanged(at date: Date) {
+    /// The set of connected devices changed to `now`. The first call only records them: the
+    /// devices present when Automic starts did not just connect.
+    public mutating func devicesChanged(connected now: Set<String>, at date: Date) {
         lastDeviceChange = date
         isOverridden = false
+        if let connected {
+            for uid in now.subtracting(connected) {
+                arrivals[uid] = date
+            }
+        }
+        arrivals = arrivals.filter { now.contains($0.key) && date.timeIntervalSince($0.value) < arrivalInterval }
+        connected = now
     }
 
     /// The ranking was edited, or switching was turned back on: the ranking applies again.
@@ -41,6 +59,9 @@ public struct SwitchPolicy: Equatable, Sendable {
         }
         pendingChange = nil
         if let lastDeviceChange, date.timeIntervalSince(lastDeviceChange) < settleInterval {
+            return true
+        }
+        if let uid, let arrival = arrivals[uid], date.timeIntervalSince(arrival) < arrivalInterval {
             return true
         }
         isOverridden = true
