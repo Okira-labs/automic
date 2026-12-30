@@ -10,7 +10,7 @@ let package = Package(
     ],
     dependencies: [
         // In-app updates; its bin/ tools (generate_keys, sign_update, generate_appcast) also sign releases.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2"),
     ],
     targets: [
         // Pure logic: devices, priority lists and the switching policy. No AppKit or CoreAudio,
